@@ -43,6 +43,7 @@
 #include "toonzqt/pluginloader.h"
 
 #include "eglofflinegl.h"
+#include "thirdparty.h"
 
 #include <QApplication>
 #include <QGuiApplication>
@@ -254,6 +255,8 @@ int main(int argc, char *argv[]) {
 
   TFilePathSet fps = ToonzFolder::getProjectsFolders();
   for (const TFilePath &p : fps) TProjectManager::instance()->addProjectsRoot(p);
+  // scenes outside any project are loaded/saved against the sandbox project
+  TProjectManager::instance()->createSandboxIfNeeded();
 
   TFilePath libraryFolder = ToonzFolder::getLibraryFolder();
   TRasterImagePatternStrokeStyle::setRootDir(libraryFolder);
@@ -273,6 +276,12 @@ int main(int argc, char *argv[]) {
     if (!installEglOfflineGL())
       std::cerr << "toonzscript: warning: EGL unavailable, vector rendering "
                    "will not work\n";
+  }
+
+  // movie formats (mp4, webm, gif...) are written through the ffmpeg binary
+  if (!ThirdParty::findFFmpeg(Preferences::instance()->getFfmpegPath())) {
+    QString dir = ThirdParty::autodetectFFmpeg();
+    if (!dir.isEmpty()) ThirdParty::setFFmpegDir(dir);
   }
 
   initImageIo();

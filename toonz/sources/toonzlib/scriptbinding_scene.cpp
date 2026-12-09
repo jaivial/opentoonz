@@ -69,6 +69,9 @@ QScriptValue Scene::load(const QScriptValue &fpArg) {
       return context()->throwError(
           tr("File %1 doesn't exist").arg(fpArg.toString()));
     }
+    if (!TProjectManager::instance()->loadSceneProject(fp))
+      return context()->throwError(
+          tr("Can't find the project of scene %1").arg(fpArg.toString()));
     m_scene->load(fp);
     return context()->thisObject();
   } catch (...) {
@@ -84,6 +87,23 @@ QScriptValue Scene::save(const QScriptValue &fpArg) {
   if (!fp.isAbsolute())
     fp = TProjectManager::instance()->getCurrentProject()->getScenesPath() + fp;
   try {
+    // Save the modified levels too, so the .tnz is self-contained: levels
+    // created by scripts (default path "+drawings/...") go next to the scene.
+    m_scene->setScenePath(fp);
+    std::vector<TXshLevel *> levels;
+    m_scene->getLevelSet()->listLevels(levels);
+    for (TXshLevel *xl : levels) {
+      TXshSimpleLevel *sl = xl->getSimpleLevel();
+      if (!sl || !sl->getDirtyFlag() || sl->getFrameCount() == 0) continue;
+      TFilePath lp = sl->getPath();
+      if (lp.isEmpty() || lp.getWideString()[0] == L'+') {
+        std::string ext = lp.isEmpty() ? "pli" : lp.getType();
+        sl->setPath(TFilePath("$scenefolder") +
+                    TFilePath(sl->getName() + L"." + ::to_wstring(ext)),
+                    true);
+      }
+      sl->save(m_scene->decodeFilePath(sl->getPath()));
+    }
     m_scene->save(fp);
     return context()->thisObject();
   } catch (...) {
@@ -390,7 +410,7 @@ QScriptValue Scene::setBgColor(const QScriptValue &r, const QScriptValue &g,
 QScriptValue Scene::setOutput(const QScriptValue &pathArg,
                               const QScriptValue &opt) {
   TOutputProperties *out = m_scene->getProperties()->getOutputProperties();
-  if (!pathArg.isUndefined() && !pathArg.isNull()) {
+  if (pathArg.isValid() && !pathArg.isUndefined() && !pathArg.isNull()) {
     TFilePath fp;
     QScriptValue err = checkFilePath(context(), pathArg, fp);
     if (err.isError()) return err;
@@ -433,7 +453,7 @@ QScriptValue Scene::getOutput() {
 
 QScriptValue Scene::render(const QScriptValue &pathArg,
                            const QScriptValue &opt) {
-  if (!pathArg.isUndefined() && !pathArg.isNull()) {
+  if (pathArg.isValid() && !pathArg.isUndefined() && !pathArg.isNull()) {
     QScriptValue r = setOutput(pathArg, opt);
     if (r.isError()) return r;
   } else if (opt.isObject()) {
