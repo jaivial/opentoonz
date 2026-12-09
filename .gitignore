@@ -41,3 +41,8 @@ ipch/
 
 # generated qm files
 /stuff/config/loc
+runtime/
+build.log
+cmake.log
+*.pyc
+tests/out/
