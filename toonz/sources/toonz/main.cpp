@@ -71,6 +71,7 @@
 #endif
 
 // Qt includes
+#include <QEventLoop>
 #include <QApplication>
 #include <QAbstractEventDispatcher>
 #include <QAbstractNativeEventFilter>
@@ -242,7 +243,12 @@ project->setUseScenePath(TProject::Extras, false);
 
 //-----------------------------------------------------------------------------
 
+static bool scriptFailed = false;
+
 static void script_output(int type, const QString &value) {
+  if (type == ScriptEngine::ExecutionError ||
+      type == ScriptEngine::SyntaxError)
+    scriptFailed = true;
   if (type == ScriptEngine::ExecutionError ||
       type == ScriptEngine::SyntaxError ||
       type == ScriptEngine::UndefinedEvaluationResult ||
@@ -500,7 +506,7 @@ int main(int argc, char *argv[]) {
   QGLFormat::setDefaultFormat(fmt);
 
 #ifndef __HAIKU__
-  glutInit(&argc, argv);
+  if (!isRunScript) glutInit(&argc, argv);
 #endif
 
   splash.showMessage(offsetStr + "Initializing Toonz environment ...",
@@ -691,11 +697,6 @@ int main(int argc, char *argv[]) {
                      Qt::white);
   a.processEvents();
 
-  /*-- Layoutファイル名をMainWindowのctorに渡す --*/
-  MainWindow w(argumentLayoutFileName);
-  CrashHandler::attachParentWindow(&w);
-  CrashHandler::reportProjectInfo(true);
-
   if (isRunScript) {
     // load script
     if (TFileStatus(loadFilePath).doesExist()) {
@@ -723,10 +724,15 @@ int main(int argc, char *argv[]) {
                       .replace("\\", "\\\\")
                       .replace("\"", "\\\"");
       QString cmd = QString("run(\"%1\")").arg(s);
+      // keep the main event loop running: bindings may evaluate on the main
+      // thread (ScriptEngine::evaluateOnMainThread)
+      QEventLoop loop;
+      QObject::connect(&engine, &ScriptEngine::evaluationDone, &loop,
+                       &QEventLoop::quit);
       engine.evaluate(cmd);
-      engine.wait();
+      loop.exec();  // evaluationDone is queued from the worker thread
       if (!oldProjectPath.isEmpty()) pm->setCurrentProjectPath(oldProjectPath);
-      return 1;
+      return scriptFailed ? 1 : 0;
     } else {
       std::cerr << QObject::tr("Script file %1 does not exists.")
                        .arg(loadFilePath.getQString())
@@ -735,6 +741,11 @@ int main(int argc, char *argv[]) {
       return 1;
     }
   }
+
+  /*-- Layoutファイル名をMainWindowのctorに渡す --*/
+  MainWindow w(argumentLayoutFileName);
+  CrashHandler::attachParentWindow(&w);
+  CrashHandler::reportProjectInfo(true);
 
 #ifdef _WIN32
   // http://doc.qt.io/qt-5/windows-issues.html#fullscreen-opengl-based-windows
