@@ -100,13 +100,7 @@ QScriptValue Palette::findOrAddColor(const QScriptValue &r,
   TPixel32 c;
   QString err;
   if (!parseColorArgs(r, g, b, a, c, err)) return context()->throwError(err);
-  for (int i = 1; i < m_palette->getStyleCount(); ++i) {
-    TColorStyle *cs = m_palette->getStyle(i);
-    if (cs && m_palette->getStylePage(i) &&
-        dynamic_cast<TSolidColorStyle *>(cs) && cs->getMainColor() == c)
-      return i;
-  }
-  return addColor(r, g, b, a);
+  return findOrAddStyle(m_palette.getPointer(), c);
 }
 
 QScriptValue Palette::setColor(int styleId, const QScriptValue &r,
@@ -179,6 +173,18 @@ QScriptValue Palette::save(const QScriptValue &fpArg) {
 
 QScriptValue Palette::clone() {
   return create(engine(), new Palette(m_palette->clone()));
+}
+
+int findOrAddStyle(TPalette *palette, const TPixel32 &c) {
+  for (int i = 1; i < palette->getStyleCount(); ++i) {
+    TColorStyle *cs = palette->getStyle(i);
+    if (cs && palette->getStylePage(i) &&
+        dynamic_cast<TSolidColorStyle *>(cs) && cs->getMainColor() == c)
+      return i;
+  }
+  TPalette::Page *page = palette->getPage(0);
+  if (!page) page = palette->addPage(L"colors");
+  return page->getStyleId(page->addStyle(c));
 }
 
 QScriptValue checkPalette(QScriptContext *context, const QScriptValue &value,

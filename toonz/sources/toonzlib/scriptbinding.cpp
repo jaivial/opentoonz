@@ -15,6 +15,7 @@
 #include "toonz/scriptbinding_image_builder.h"
 #include "toonz/scriptbinding_palette.h"
 #include "toonz/scriptbinding_vector.h"
+#include "toonz/scriptbinding_svg.h"
 #include "toonz/tcenterlinevectorizer.h"
 #include "toonz/tcamera.h"
 #include "toonz/stage.h"
@@ -178,6 +179,7 @@ void bindAll(QScriptEngine &engine) {
   bindClass<Renderer>(engine, "Renderer");
   bindClass<Palette>(engine, "Palette");
   bindClass<VectorBuilder>(engine, "VectorBuilder");
+  bindClass<SvgImporter>(engine, "SvgImporter");
 
   // Setup any static methods
   setupStaticMethods(engine);

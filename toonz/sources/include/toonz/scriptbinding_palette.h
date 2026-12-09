@@ -58,6 +58,9 @@ bool parseColorArgs(const QScriptValue &r, const QScriptValue &g,
                     const QScriptValue &b, const QScriptValue &a,
                     TPixel32 &out, QString &err);
 
+//! id of a solid style with exactly this colour, added to page 0 if missing
+int findOrAddStyle(TPalette *palette, const TPixel32 &color);
+
 QScriptValue checkPalette(QScriptContext *context, const QScriptValue &value,
                           Palette *&palette);
 

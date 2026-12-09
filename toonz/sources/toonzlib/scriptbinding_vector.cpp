@@ -60,13 +60,7 @@ int optStyle(const QScriptValue &opt, const char *name, int def,
                         err) ||
         !palette)
       return def;
-    for (int i = 1; i < palette->getStyleCount(); ++i)
-      if (palette->getStylePage(i) &&
-          palette->getStyle(i)->getMainColor() == c)
-        return i;
-    TPalette::Page *page = palette->getPage(0);
-    if (!page) page = palette->addPage(L"colors");
-    return page->getStyleId(page->addStyle(c));
+    return findOrAddStyle(palette, c);
   }
   return def;
 }
