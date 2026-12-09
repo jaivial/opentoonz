@@ -13,6 +13,8 @@
 #include "toonz/scriptbinding_rasterizer.h"
 #include "toonz/scriptbinding_toonz_raster_converter.h"
 #include "toonz/scriptbinding_image_builder.h"
+#include "toonz/scriptbinding_palette.h"
+#include "toonz/scriptbinding_vector.h"
 #include "toonz/tcenterlinevectorizer.h"
 #include "toonz/tcamera.h"
 #include "toonz/stage.h"
@@ -174,6 +176,8 @@ void bindAll(QScriptEngine &engine) {
   bindClass<ToonzRasterConverter>(engine, "ToonzRasterConverter");
   bindClass<FilePath>(engine, "FilePath");
   bindClass<Renderer>(engine, "Renderer");
+  bindClass<Palette>(engine, "Palette");
+  bindClass<VectorBuilder>(engine, "VectorBuilder");
 
   // Setup any static methods
   setupStaticMethods(engine);

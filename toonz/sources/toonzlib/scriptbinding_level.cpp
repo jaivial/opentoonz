@@ -23,6 +23,7 @@
 #include "ttoonzimage.h"
 #include "tvectorimage.h"
 #include "tpalette.h"
+#include "toonz/scriptbinding_palette.h"
 #include "tofflinegl.h"
 #include "tvectorrenderdata.h"
 #include "tgeometry.h"
@@ -484,6 +485,28 @@ int Level::setFrame(const TFrameId &fid, const TImageP &img) {
   m_sl->setFrame(fid, img);
   m_sl->setDirtyFlag(true);
   return 1;
+}
+
+QScriptValue Level::getPalette() {
+  if (!m_sl || !m_sl->getPalette()) return QScriptValue();
+  return create(engine(), new Palette(m_sl->getPalette()));
+}
+
+QScriptValue Level::setPalette(const QScriptValue &paletteArg) {
+  Palette *p       = 0;
+  QScriptValue err = checkPalette(context(), paletteArg, p);
+  if (err.isError()) return err;
+  if (!m_sl) return context()->throwError(tr("The level is empty"));
+  m_sl->setPalette(p->getPalette());
+  // keep the frames consistent with the level palette
+  std::vector<TFrameId> fids;
+  m_sl->getFids(fids);
+  for (const TFrameId &fid : fids) {
+    TImageP img = m_sl->getFrame(fid, false);
+    if (img) img->setPalette(p->getPalette());
+  }
+  m_sl->setDirtyFlag(true);
+  return context()->thisObject();
 }
 
 }  // namespace TScriptBinding

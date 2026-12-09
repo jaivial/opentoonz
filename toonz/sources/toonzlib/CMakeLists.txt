@@ -15,6 +15,8 @@ set(MOC_HEADERS
     ../include/toonz/scriptbinding_renderer.h
     ../include/toonz/scriptbinding_scene.h
     ../include/toonz/scriptbinding_toonz_raster_converter.h
+    ../include/toonz/scriptbinding_palette.h
+    ../include/toonz/scriptbinding_vector.h
     ../include/toonz/scriptengine.h
     ../include/toonz/stylemanager.h
     ../include/toonz/tcenterlinevectorizer.h
@@ -227,6 +229,9 @@ set(SOURCES
     scriptbinding_renderer.cpp
     scriptbinding_scene.cpp
     scriptbinding_toonz_raster_converter.cpp
+    scriptbinding_palette.cpp
+    scriptbinding_vector.cpp
+    scriptshapes.cpp
     scriptengine.cpp
     skeleton.cpp
     skeletonlut.cpp

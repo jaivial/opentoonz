@@ -36,6 +36,14 @@ public:
 
   Q_INVOKABLE QScriptValue load(const QScriptValue &fp);
   Q_INVOKABLE QScriptValue save(const QScriptValue &fp);
+
+  //! raster images: {r,g,b,a} at pixel (x,y), y measured from the top
+  Q_INVOKABLE QScriptValue pixel(int x, int y);
+  //! vector images: number of strokes / regions
+  Q_PROPERTY(int strokeCount READ getStrokeCount)
+  int getStrokeCount();
+  Q_PROPERTY(int regionCount READ getRegionCount)
+  int getRegionCount();
 };
 
 QScriptValue checkImage(QScriptContext *context, const QScriptValue &value,

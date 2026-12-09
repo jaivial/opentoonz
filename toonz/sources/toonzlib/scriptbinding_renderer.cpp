@@ -178,7 +178,9 @@ public:
     }
   }
   void onRenderFailure(const RenderData &renderData, TException &e) override {}
-  void onRenderFinished() { m_completed = true; }
+  void onRenderFinished(bool isCanceled = false) override {
+    m_completed = true;
+  }
 };  // class RenderEngine
 
 //=======================================================

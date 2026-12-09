@@ -42,7 +42,10 @@
 // TnzQt includes
 #include "toonzqt/pluginloader.h"
 
+#include "eglofflinegl.h"
+
 #include <QApplication>
+#include <QGuiApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QTextStream>
@@ -261,6 +264,16 @@ int main(int argc, char *argv[]) {
   TFilePath cacheRoot = ToonzFolder::getCacheRootFolder();
   if (cacheRoot.isEmpty()) cacheRoot = stuff + "cache";
   TImageCache::instance()->setRootDir(cacheRoot);
+
+  // Qt can't create GL contexts without a windowing system: render vectors
+  // through a surfaceless EGL context instead.
+  QString glMode = qEnvironmentVariable("TOONZSCRIPT_GL");
+  if (glMode == "egl" ||
+      (glMode.isEmpty() && QGuiApplication::platformName() == "offscreen")) {
+    if (!installEglOfflineGL())
+      std::cerr << "toonzscript: warning: EGL unavailable, vector rendering "
+                   "will not work\n";
+  }
 
   initImageIo();
   Tiio::defineStd();

@@ -1,5 +1,6 @@
 add_executable(toonzscript
     toonzscript.cpp
+    eglofflinegl.cpp
 )
 
 target_link_libraries(toonzscript
@@ -13,4 +14,6 @@ target_link_libraries(toonzscript
     image
     colorfx
     toonzqt
+    EGL
+    GL
 )

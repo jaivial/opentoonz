@@ -8,6 +8,9 @@
 #include "tfiletype.h"
 #include "timage_io.h"
 #include "tlevel_io.h"
+#include "trasterimage.h"
+#include "tpixelutils.h"
+#include "tvectorimage.h"
 
 namespace TScriptBinding {
 
@@ -206,6 +209,47 @@ QScriptValue checkImage(QScriptContext *context, const QScriptValue &value,
             .arg(value.toString()));
   else
     return QScriptValue();
+}
+
+QScriptValue Image::pixel(int x, int y) {
+  TRasterImageP ri = m_img;
+  if (!ri || !ri->getRaster())
+    return context()->throwError(tr("pixel() needs a raster image"));
+  TRaster32P ras = ri->getRaster();
+  TRaster64P ras64 = ri->getRaster();
+  TRasterP r = ri->getRaster();
+  if (x < 0 || y < 0 || x >= r->getLx() || y >= r->getLy())
+    return context()->throwError(tr("pixel (%1,%2) out of range").arg(x).arg(y));
+  int yy = r->getLy() - 1 - y;
+  TPixel32 c;
+  if (ras)
+    c = ras->pixels(yy)[x];
+  else if (ras64)
+    c = toPixel32(ras64->pixels(yy)[x]);
+  else {
+    TRasterGR8P g = r;
+    if (!g) return context()->throwError(tr("unsupported raster type"));
+    int v = g->pixels(yy)[x].value;
+    c     = TPixel32(v, v, v);
+  }
+  QScriptValue obj = engine()->newObject();
+  obj.setProperty("r", c.r);
+  obj.setProperty("g", c.g);
+  obj.setProperty("b", c.b);
+  obj.setProperty("a", c.m);
+  return obj;
+}
+
+int Image::getStrokeCount() {
+  TVectorImageP vi = m_img;
+  return vi ? (int)vi->getStrokeCount() : 0;
+}
+
+int Image::getRegionCount() {
+  TVectorImageP vi = m_img;
+  if (!vi) return 0;
+  vi->findRegions();
+  return (int)vi->getRegionCount();
 }
 
 }  // namespace TScriptBinding

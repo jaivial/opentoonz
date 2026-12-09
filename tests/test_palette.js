@@ -1,0 +1,21 @@
+run("lib.js");
+var p = new Palette();
+var n0 = p.styleCount;
+var red = p.addColor(255, 0, 0);
+var blue = p.addColor("#0000ff");
+var semi = p.addColor([0, 255, 0, 128]);
+assertEq(p.styleCount, n0 + 3, "styleCount");
+var c = p.getColor(red);
+assert(c.r == 255 && c.g == 0 && c.b == 0 && c.a == 255, "red colour");
+assertEq(p.getColor(semi).a, 128, "alpha");
+assertEq(p.findOrAddColor(0, 0, 255), blue, "findOrAddColor finds existing");
+p.setColor(blue, 10, 20, 30);
+assertEq(p.getColor(blue).g, 20, "setColor");
+p.name = "test palette";
+p.save(OUT + "/test.tpl");
+var q = new Palette(OUT + "/test.tpl");
+assertEq(q.styleCount, p.styleCount, "reloaded style count");
+assertEq(q.getColor(red).r, 255, "reloaded colour");
+var threw = false; try { p.addColor("nocolour"); } catch (e) { threw = true; }
+assert(threw, "bad colour throws");
+print("palette OK", p, q.name);
