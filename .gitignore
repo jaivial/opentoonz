@@ -46,3 +46,4 @@ build.log
 cmake.log
 *.pyc
 tests/out/
+examples/out/
