@@ -18,6 +18,7 @@ set(MOC_HEADERS
     ../include/toonz/scriptbinding_palette.h
     ../include/toonz/scriptbinding_vector.h
     ../include/toonz/scriptbinding_svg.h
+    ../include/toonz/scriptbinding_tracer.h
     ../include/toonz/scriptengine.h
     ../include/toonz/stylemanager.h
     ../include/toonz/tcenterlinevectorizer.h
@@ -233,6 +234,8 @@ set(SOURCES
     scriptbinding_palette.cpp
     scriptbinding_vector.cpp
     scriptbinding_svg.cpp
+    scriptbinding_tracer.cpp
+    beziertracer.cpp
     scriptshapes.cpp
     scriptengine.cpp
     skeleton.cpp

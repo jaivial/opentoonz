@@ -104,25 +104,83 @@ bool nearlyEqual(const TPointD &a, const TPointD &b) {
   return std::fabs(a.x - b.x) < 1e-6 && std::fabs(a.y - b.y) < 1e-6;
 }
 
-void assignRegion(TRegion *r, const std::map<TStroke *, int> &owner,
-                  const std::vector<FlatShape> &flat,
-                  const std::vector<Shape> &shapes) {
-  int shapeIndex = -1;
-  for (UINT e = 0; e < r->getEdgeCount() && shapeIndex < 0; ++e) {
+double bboxArea(TRegion *r) {
+  TRectD bb = r->getBBox();
+  return (bb.x1 - bb.x0) * (bb.y1 - bb.y0);
+}
+
+//! true if q belongs to r itself: r contains q and no smaller region of the
+//! same set (a hole or a nested region) contains it too.
+bool ownsPoint(TRegion *r, double area, const std::vector<TRegion *> &set,
+               const TPointD &q) {
+  if (!r->contains(q)) return false;
+  for (TRegion *s : set)
+    if (s != r && bboxArea(s) <= area && s->contains(q)) return false;
+  return true;
+}
+
+//! a point of the region's own area (TRegion::getInternalPoint() may return
+//! a point inside a hole or a nested region)
+bool interiorPoint(TRegion *r, const std::vector<TRegion *> &set, TPointD &p) {
+  double area = bboxArea(r);
+  if (r->getInternalPoint(p) && ownsPoint(r, area, set, p)) return true;
+  TRectD bb = r->getBBox();
+  for (int n = 8; n <= 512; n *= 2) {
+    double dx = (bb.x1 - bb.x0) / n, dy = (bb.y1 - bb.y0) / n;
+    for (int j = 0; j < n; ++j)
+      for (int i = 0; i < n; ++i) {
+        if (n > 8 && (i % 2) == 1 && (j % 2) == 1) continue;  // tested before
+        TPointD q(bb.x0 + (i + 0.5) * dx, bb.y0 + (j + 0.5) * dy);
+        if (ownsPoint(r, area, set, q)) {
+          p = q;
+          return true;
+        }
+      }
+  }
+  return false;
+}
+
+//! decides whether a region lies inside a shape: majority vote of sample
+//! points owned by the region (robust when OpenToonz merges faces, e.g. when
+//! strokes touch, so that one region covers both filled and unfilled areas)
+bool fillVote(TRegion *r, const std::vector<TRegion *> &set,
+              const FlatShape &f) {
+  double area = bboxArea(r);
+  TRectD bb   = r->getBBox();
+  int in = 0, total = 0;
+  TPointD p;
+  if (r->getInternalPoint(p) && ownsPoint(r, area, set, p)) {
+    ++total;
+    if (f.contains(p)) ++in;
+  }
+  for (int n = 8; n <= 64 && total < 40; n *= 2) {
+    double dx = (bb.x1 - bb.x0) / n, dy = (bb.y1 - bb.y0) / n;
+    for (int j = 0; j < n; ++j)
+      for (int i = 0; i < n; ++i) {
+        if (n > 8 && (i % 2) == 1 && (j % 2) == 1) continue;
+        TPointD q(bb.x0 + (i + 0.5) * dx, bb.y0 + (j + 0.5) * dy);
+        if (!ownsPoint(r, area, set, q)) continue;
+        ++total;
+        if (f.contains(q)) ++in;
+      }
+  }
+  return total > 0 && 2 * in > total;
+}
+
+void collectRegions(TRegion *r, std::vector<TRegion *> &out) {
+  out.push_back(r);
+  for (UINT i = 0; i < r->getSubregionCount(); ++i)
+    collectRegions(r->getSubregion(i), out);
+}
+
+int regionOwner(TRegion *r, const std::map<TStroke *, int> &owner) {
+  for (UINT e = 0; e < r->getEdgeCount(); ++e) {
     TEdge *edge = r->getEdge(e);
     if (!edge || !edge->m_s) continue;
     auto it = owner.find(edge->m_s);
-    if (it != owner.end()) shapeIndex = it->second;
+    if (it != owner.end()) return it->second;
   }
-  if (shapeIndex >= 0) {
-    TPointD p;
-    int style = 0;
-    if (r->getInternalPoint(p) && flat[shapeIndex].contains(p))
-      style = shapes[shapeIndex].fillStyle;
-    r->setStyle(style);
-  }
-  for (UINT i = 0; i < r->getSubregionCount(); ++i)
-    assignRegion(r->getSubregion(i), owner, flat, shapes);
+  return -1;
 }
 
 }  // namespace
@@ -192,33 +250,95 @@ int addShapes(TVectorImage *vi, const std::vector<Shape> &shapes,
     added += count;
   }
   vi->findRegions();
+  std::vector<TRegion *> all;
   for (UINT i = 0; i < vi->getRegionCount(); ++i)
-    assignRegion(vi->getRegion(i), owner, flat, shapes);
+    collectRegions(vi->getRegion(i), all);
+  std::map<int, std::vector<TRegion *>> byShape;
+  for (TRegion *r : all) {
+    int si = regionOwner(r, owner);
+    if (si >= 0) byShape[si].push_back(r);
+  }
+  for (auto &it : byShape)
+    for (TRegion *r : it.second) {
+      TPointD p;
+      bool in = fillVote(r, it.second, flat[it.first]);
+      r->setStyle(in ? shapes[it.first].fillStyle : 0);
+    }
   return added;
 }
-
-namespace {
-int fillInside(TRegion *r, const FlatShape &f, int styleId) {
-  int n = 0;
-  TPointD p;
-  if (r->getInternalPoint(p) && f.contains(p)) {
-    r->setStyle(styleId);
-    ++n;
-  }
-  for (UINT i = 0; i < r->getSubregionCount(); ++i)
-    n += fillInside(r->getSubregion(i), f, styleId);
-  return n;
-}
-}  // namespace
 
 int fillRegionsInside(TVectorImage *vi, const Shape &shape, int styleId) {
   FlatShape f;
   f.build(shape);
   vi->findRegions();
-  int n = 0;
+  std::vector<TRegion *> all;
   for (UINT i = 0; i < vi->getRegionCount(); ++i)
-    n += fillInside(vi->getRegion(i), f, styleId);
+    collectRegions(vi->getRegion(i), all);
+  int n = 0;
+  for (TRegion *r : all) {
+    TPointD p;
+    if (interiorPoint(r, all, p) && f.contains(p)) {
+      r->setStyle(styleId);
+      ++n;
+    }
+  }
   return n;
+}
+
+namespace {
+bool polyContains(const Poly &poly, const TPointD &p) {
+  bool in  = false;
+  size_t n = poly.size();
+  for (size_t i = 0, j = n - 1; i < n; j = i++) {
+    const TPointD &a = poly[j], &b = poly[i];
+    if ((a.y <= p.y) != (b.y <= p.y) &&
+        p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y))
+      in = !in;
+  }
+  return in;
+}
+double polyArea(const Poly &poly) {
+  double a = 0;
+  for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+    a += poly[j].x * poly[i].y - poly[i].x * poly[j].y;
+  return std::fabs(a) * 0.5;
+}
+}  // namespace
+
+void splitIslands(const Shape &shape, std::vector<Shape> &out) {
+  int n = (int)shape.paths.size();
+  if (n <= 1) {
+    if (n == 1) out.push_back(shape);
+    return;
+  }
+  std::vector<Poly> polys(n);
+  std::vector<double> area(n);
+  for (int i = 0; i < n; ++i) {
+    flatten(shape.paths[i], polys[i]);
+    area[i] = polyArea(polys[i]);
+  }
+  std::vector<int> depth(n, 0), parent(n, -1);
+  for (int i = 0; i < n; ++i) {
+    if (polys[i].empty()) continue;
+    const TPointD &p = polys[i][0];
+    for (int j = 0; j < n; ++j)
+      if (j != i && polys[j].size() >= 3 && area[j] > area[i] &&
+          polyContains(polys[j], p)) {
+        ++depth[i];
+        if (parent[i] < 0 || area[j] < area[parent[i]]) parent[i] = j;
+      }
+  }
+  std::map<int, int> islandOf;
+  for (int i = 0; i < n; ++i)
+    if (depth[i] % 2 == 0) {
+      islandOf[i] = (int)out.size();
+      Shape s     = shape;
+      s.paths.assign(1, shape.paths[i]);
+      out.push_back(s);
+    }
+  for (int i = 0; i < n; ++i)
+    if (depth[i] % 2 == 1 && parent[i] >= 0 && islandOf.count(parent[i]))
+      out[islandOf[parent[i]]].paths.push_back(shape.paths[i]);
 }
 
 void transformSubPaths(std::vector<SubPath> &paths, const Xform &x) {

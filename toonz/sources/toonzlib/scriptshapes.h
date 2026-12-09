@@ -57,6 +57,11 @@ int addShapes(TVectorImage *vi, const std::vector<Shape> &shapes,
 //! of loose strokes): returns the number of regions filled.
 int fillRegionsInside(TVectorImage *vi, const Shape &shape, int styleId);
 
+//! splits an even-odd shape made of non-crossing loops into "islands": one
+//! shape per outer loop with the holes directly inside it. Smaller stroke
+//! groups make OpenToonz' region computation more robust.
+void splitIslands(const Shape &shape, std::vector<Shape> &out);
+
 //! parses SVG path data (M L H V C S Q T A Z, absolute and relative) into
 //! cubic subpaths. Subpaths not closed by Z have closed == false.
 bool parseSvgPath(const std::string &d, std::vector<SubPath> &out,

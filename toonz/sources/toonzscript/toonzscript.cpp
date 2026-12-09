@@ -234,8 +234,12 @@ int main(int argc, char *argv[]) {
   TEnv::setSystemVarPrefix(systemVarPrefix);
   TEnv::setApplicationFileName(argv[0]);
   TEnv::initUserStuffDir();
-  if (!stuffDir.isEmpty())
-    TEnv::setStuffDir(TFilePath(QFileInfo(stuffDir).absoluteFilePath()));
+  if (!stuffDir.isEmpty()) {
+    // like tcomposer -TOONZROOT: also redirects PROFILES, PROJECTS, CONFIG...
+    QString abs = QFileInfo(stuffDir).absoluteFilePath();
+    TEnv::setStuffDir(TFilePath(abs));
+    TEnv::setArgPathValue(rootVarName, abs.toStdString());
+  }
 
   QCoreApplication::setOrganizationName("OpenToonz");
   QCoreApplication::setApplicationName(
